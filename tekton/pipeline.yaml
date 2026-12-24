@@ -1,38 +1,164 @@
-#
-# This pipeline needs the following tasks from Tekton Catalog
-#   - git-clone
-#   - flake8
-#
----
-apiVersion: tekton.dev/v1beta1
-kind: Pipeline
-metadata:  
-  name: cd-pipeline
-spec:
-  workspaces:
-    - name: pipeline-workspace
-  params:
-    - name: repo-url
-    - name: branch
-      default: main
-  tasks:
-    - name: init
-      workspaces:
-        - name: source
-          workspace: pipeline-workspace          
-      taskRef:
-        name: cleanup
-
-    - name: clone
-      workspaces:
-        - name: output
-          workspace: pipeline-workspace          
-      taskRef:
-        name: git-clone
-      params:
-      - name: url
-        value: $(params.repo-url)
-      - name: revision
-        value: $(params.branch)
-      runAfter:
-        - init
+{
+  "apiVersion": "tekton.dev/v1beta1",
+  "kind": "Pipeline",
+  "metadata": {
+    "name": "cd-pipeline"
+  },
+  "spec": {
+    "params": [
+      {
+        "default": "https://github.com/poseidonium/devops-capstone-project.git",
+        "name": "repo-url",
+        "type": "string"
+      },
+      {
+        "default": "accounts",
+        "name": "app-name",
+        "type": "string"
+      },
+      {
+        "default": "image-registry.openshift-image-registry.svc:5000/sn-labs-leeyunghei/accounts:latest",
+        "name": "build-image",
+        "type": "string"
+      }
+    ],
+    "tasks": [
+      {
+        "name": "cleanup",
+        "taskRef": {
+          "kind": "Task",
+          "name": "cleanup"
+        },
+        "workspaces": [
+          {
+            "name": "source",
+            "workspace": "output"
+          }
+        ]
+      },
+      {
+        "name": "git-clone",
+        "params": [
+          {
+            "name": "url",
+            "value": "$(params.repo-url)"
+          },
+          {
+            "name": "revision",
+            "value": "main"
+          }
+        ],
+        "runAfter": [
+          "cleanup"
+        ],
+        "taskRef": {
+          "kind": "ClusterTask",
+          "name": "git-clone"
+        },
+        "workspaces": [
+          {
+            "name": "output",
+            "workspace": "output"
+          }
+        ]
+      },
+      {
+        "name": "flake8",
+        "params": [
+          {
+            "name": "image",
+            "value": "python:3.9-slim"
+          },
+          {
+            "name": "path",
+            "value": "service"
+          },
+          {
+            "name": "args",
+            "value": [
+              "--max-line-length=127"
+            ]
+          }
+        ],
+        "runAfter": [
+          "git-clone"
+        ],
+        "taskRef": {
+          "kind": "Task",
+          "name": "flake8"
+        },
+        "workspaces": [
+          {
+            "name": "source",
+            "workspace": "output"
+          }
+        ]
+      },
+      {
+        "name": "nose",
+        "params": [
+          {
+            "name": "args",
+            "value": "-v"
+          }
+        ],
+        "runAfter": [
+          "flake8"
+        ],
+        "taskRef": {
+          "kind": "Task",
+          "name": "accounts-nose"
+        },
+        "workspaces": [
+          {
+            "name": "source",
+            "workspace": "output"
+          }
+        ]
+      },
+      {
+        "name": "buildah",
+        "params": [
+          {
+            "name": "IMAGE",
+            "value": "$(params.build-image)"
+          }
+        ],
+        "runAfter": [
+          "nose"
+        ],
+        "taskRef": {
+          "kind": "ClusterTask",
+          "name": "buildah"
+        },
+        "workspaces": [
+          {
+            "name": "source",
+            "workspace": "output"
+          }
+        ]
+      },
+      {
+        "name": "deploy",
+        "params": [
+          {
+            "name": "SCRIPT",
+            "value": "set -e\noc rollout restart deployment/accounts\noc rollout status deployment/accounts --timeout=180s\n"
+          }
+        ],
+        "runAfter": [
+          "buildah"
+        ],
+        "taskRef": {
+          "kind": "ClusterTask",
+          "name": "openshift-client"
+        }
+      }
+    ],
+    "workspaces": [
+      {
+        "name": "output"
+      }
+    ]
+  }
+}

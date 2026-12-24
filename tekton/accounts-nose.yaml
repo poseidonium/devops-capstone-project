@@ -1,0 +1,36 @@
+{
+  "apiVersion": "tekton.dev/v1beta1",
+  "kind": "Task",
+  "metadata": {
+    "name": "accounts-nose"
+  },
+  "spec": {
+    "params": [
+      {
+        "default": "-v",
+        "description": "Arguments to pass to nose",
+        "name": "args",
+        "type": "string"
+      }
+    ],
+    "steps": [
+      {
+        "image": "python:3.9-slim",
+        "name": "nosetests",
+        "script": "#!/bin/bash\nset -e\npython -m pip install --upgrade pip wheel\npip install -r requirements.txt\nnosetests $(params.args)\n",
+        "workingDir": "$(workspaces.source.path)",
+        "env": [
+          {
+            "name": "DATABASE_URI",
+            "value": "postgresql://postgres:postgres@postgresql:5432/accounts_test"
+          }
+        ]
+      }
+    ],
+    "workspaces": [
+      {
+        "name": "source"
+      }
+    ]
+  }
+}
