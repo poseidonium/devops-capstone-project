@@ -1,3 +1,5 @@
+[![CI Build](https://github.com/poseidonium/devops-capstone-project/actions/workflows/ci-build.yaml/badge.svg)](https://github.com/poseidonium/devops-capstone-project/actions/workflows/ci-build.yaml)
+
 # devops-capstone-project
 
 A customer account RESTful microservice developed using Flask, PostgreSQL, test-driven development, GitHub Actions, Docker, Kubernetes and Tekton.
